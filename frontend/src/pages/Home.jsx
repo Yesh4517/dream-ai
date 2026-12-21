@@ -15,6 +15,9 @@ function Home() {
     const handleLogin = async (token) => {
         try {
             const { data } = await api.post("/api/auth/login", { token })
+            if(data.sessionId){
+                localStorage.setItem("sessionId", data.sessionId)
+            }
             dispatch(setUserdata(data))
         } catch (error) {
             console.log(error)
