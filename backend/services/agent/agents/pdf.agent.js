@@ -2,6 +2,11 @@ import { getModel } from "../config/llmModels.js"
 import { generatePdf } from "../utils/generatePdf.js"
 import { deductCredits } from "../utils/deductCredits.js"
 import { checkAgentLimit } from "../config/agentLimit.js"
+import fs from "fs"
+import path from "path"
+
+const FILES_DIR = path.resolve("./generated")
+if (!fs.existsSync(FILES_DIR)) fs.mkdirSync(FILES_DIR, { recursive: true })
 
 const sanitizeJson = (str) => {
     return str.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim()
@@ -46,8 +51,14 @@ Topic: ${state.prompt}
         await deductCredits(state.userId, "pdf")
 
         const pdfBuffer = await generatePdf(data)
-        const base64 = pdfBuffer.toString("base64")
-        const dataUrl = `data:application/pdf;base64,${base64}`
+        const filename = `pdf-${Date.now()}.pdf`
+        const filepath = path.join(FILES_DIR, filename)
+        fs.writeFileSync(filepath, pdfBuffer)
+
+        // Auto-delete after 1 hour
+        setTimeout(() => { try { fs.unlinkSync(filepath) } catch {} }, 60 * 60 * 1000)
+
+        const downloadUrl = `${process.env.AGENT_PUBLIC_URL}/api/agent/download/${filename}`
 
         return {
             ...state,
@@ -55,9 +66,9 @@ Topic: ${state.prompt}
 
 **${data.title}**
 
-📥 [Download PDF](${dataUrl})
+📥 [Download PDF](${downloadUrl})
 
-> Right-click the link → "Save link as" to download.`
+_Link expires in 1 hour._`
         }
 
     } catch (error) {

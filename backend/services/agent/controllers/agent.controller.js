@@ -2,7 +2,29 @@ import axios from "axios"
 import { graph } from "../graph/graph.js"
 import { addMessage } from "../config/memory.js"
 import redis from "../../../shared/redis/redis.js"
+import fs from "fs"
+import path from "path"
 
+const FILES_DIR = path.resolve("./generated")
+if (!fs.existsSync(FILES_DIR)) fs.mkdirSync(FILES_DIR, { recursive: true })
+
+export const downloadFile = (req, res) => {
+    const filename = req.params.filename
+    // Sanitize filename to prevent path traversal
+    const safe = path.basename(filename)
+    const filepath = path.join(FILES_DIR, safe)
+    if (!fs.existsSync(filepath)) {
+        return res.status(404).json({ message: "File not found or expired" })
+    }
+    const ext = path.extname(safe).toLowerCase()
+    const mimeMap = {
+        ".pdf": "application/pdf",
+        ".pptx": "application/vnd.openxmlformats-officedocument.presentationml.presentation"
+    }
+    res.setHeader("Content-Type", mimeMap[ext] || "application/octet-stream")
+    res.setHeader("Content-Disposition", `attachment; filename="${safe}"`)
+    res.sendFile(filepath)
+}
 
 export const agent=async (req,res,next) => {
     try {
