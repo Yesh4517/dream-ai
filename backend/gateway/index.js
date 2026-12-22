@@ -22,7 +22,9 @@ app.use("/api/auth", proxy(process.env.AUTH_SERVICE, {
         return headers
     }
 }))
-app.use("/api/agent/download", proxy(process.env.AGENT_SERVICE))
+app.use("/api/agent/download", proxy(process.env.AGENT_SERVICE, {
+    proxyReqPathResolver: (req) => `/download${req.url}`
+}))
 app.use("/api/chat",protect,proxyWithHeader(process.env.CHAT_SERVICE))
 app.use("/api/agent",protect,proxyWithHeader(process.env.AGENT_SERVICE))
 app.use("/api/billing",protect,proxyWithHeader(process.env.BILLING_SERVICE))
