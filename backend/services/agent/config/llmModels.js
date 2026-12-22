@@ -20,7 +20,8 @@ export const getModel = async (agent) => {
             // Use Groq as fallback since OpenRouter has rate limits
             return new ChatGroq({
                 model: "openai/gpt-oss-120b",
-                apiKey: process.env.GROQ_API_KEY
+                apiKey: process.env.GROQ_API_KEY,
+                maxTokens: 8000
             })
 
         case "imageAnalyzer":

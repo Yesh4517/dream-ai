@@ -39,20 +39,17 @@ User Request: ${state.prompt}
         console.log("intent:", intent)
 
         if (intent === "CODE_GENERATION") {
-            const prompt = `You are DreamAI Coding Agent.
+            const prompt = `You are DreamAI Coding Agent. Generate a complete single-page web project.
 
-Generate the requested project using HTML, CSS, and JavaScript.
-
-IMPORTANT: Return ONLY a valid JSON object. No markdown. No explanation. No text before or after.
-
-The JSON must follow this exact structure:
+Return ONLY valid JSON in this exact format with no other text:
 {"files":[{"name":"index.html","content":"..."},{"name":"style.css","content":"..."},{"name":"script.js","content":"..."}]}
 
 Rules:
-- Responsive modern UI
-- Use CSS variables and flexbox/grid
-- Use real Unsplash image URLs for images
-- Single page
+- Write concise, clean code
+- Responsive modern UI with CSS variables
+- Use https://source.unsplash.com/800x600/?keyword for images
+- Keep each file under 150 lines
+- No external frameworks unless requested
 
 User Request: ${state.prompt}`
 
