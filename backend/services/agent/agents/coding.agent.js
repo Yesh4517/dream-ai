@@ -2,8 +2,16 @@ import { checkAgentLimit } from "../config/agentLimit.js"
 import { getModel } from "../config/llmModels.js"
 import { deductCredits } from "../utils/deductCredits.js"
 
-const sanitizeJson = (str) => {
-    return str.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim()
+const extractJson = (str) => {
+    // Strip markdown fences
+    str = str.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim()
+    // Find first { and last } to extract JSON
+    const start = str.indexOf("{")
+    const end = str.lastIndexOf("}")
+    if (start !== -1 && end !== -1) {
+        return str.slice(start, end + 1)
+    }
+    return str
 }
 
 export const codingAgent = async (state) => {
@@ -14,9 +22,7 @@ export const codingAgent = async (state) => {
         const llm = await getModel("coding")
 
         const intentRes = await intentLlm.invoke(`
-You are an intent classifier.
-
-Return ONLY one of these exact values with no extra text:
+You are an intent classifier. Return ONLY one word, nothing else:
 
 CODE_GENERATION
 CODE_REVIEW
@@ -26,68 +32,39 @@ OPTIMIZATION
 CONVERSION
 DOCUMENTATION
 
-User Request:
-${state.prompt}
+User Request: ${state.prompt}
         `)
 
-        const intent = intentRes.content.trim().split("\n")[0].trim()
+        const intent = intentRes.content.trim().split(/\s+/)[0].toUpperCase()
+        console.log("intent:", intent)
 
         if (intent === "CODE_GENERATION") {
-            const prompt = `
-You are DreamAI Coding Agent.
+            const prompt = `You are DreamAI Coding Agent.
 
-Generate the requested project.
+Generate the requested project using HTML, CSS, and JavaScript.
 
-Default stack:
-- HTML
-- CSS
-- JavaScript
+IMPORTANT: Return ONLY a valid JSON object. No markdown. No explanation. No text before or after.
 
-Use React / Next.js / Vue ONLY if explicitly requested.
+The JSON must follow this exact structure:
+{"files":[{"name":"index.html","content":"..."},{"name":"style.css","content":"..."},{"name":"script.js","content":"..."}]}
 
 Rules:
-- Responsive
-- Modern UI
-- CSS Variables
-- Flexbox/Grid
-- Smooth Scroll
-- Hover Effects
-- Beautiful spacing
-- Single page unless user asks otherwise.
+- Responsive modern UI
+- Use CSS variables and flexbox/grid
+- Use real Unsplash image URLs for images
+- Single page
 
-IMAGES: Always use real Unsplash images. Never use placeholders.
+User Request: ${state.prompt}`
 
-Return ONLY valid JSON. No markdown. No explanation. No code block.
-
-Schema:
-
-{
-  "files": [
-    {
-      "name": "index.html",
-      "content": "..."
-    },
-    {
-      "name": "style.css",
-      "content": "..."
-    },
-    {
-      "name": "script.js",
-      "content": "..."
-    }
-  ]
-}
-
-Output must start with { and end with }
-
-User Request:
-${state.prompt}
-            `
             const res = await llm.invoke(prompt)
+            console.log("coding raw response length:", res.content.length)
+
             let data
             try {
-                data = JSON.parse(sanitizeJson(res.content))
+                data = JSON.parse(extractJson(res.content))
             } catch (e) {
+                console.log("JSON parse failed, raw:", res.content.slice(0, 500))
+                // Try to build a simple response from the raw content
                 throw new Error("LLM returned invalid JSON for code generation")
             }
 
@@ -107,31 +84,13 @@ ${state.prompt}
             }
         }
 
-        // For non-generation intents (review, debug, explain, etc.)
+        // Non-generation intents
         const res = await llm.invoke(`
-You are DreamAI Coding Agent.
-
-The user's request type is: ${intent}
+You are DreamAI Coding Agent. The user wants: ${intent}
 
 Respond with clean Markdown only.
 
-Use headings like:
-
-# Overview
-
-## Explanation
-
-## Problems
-
-## Improvements
-
-## Best Practices
-
-## Optimized Code (if needed)
-
-User Request:
-
-${state.prompt}
+User Request: ${state.prompt}
         `)
 
         await deductCredits(state.userId, "coding")
@@ -143,7 +102,7 @@ ${state.prompt}
         }
 
     } catch (error) {
-        console.log(error)
+        console.log("coding agent error:", error.message)
         return {
             ...state,
             aiResponse: error?.data?.message || "failed to generate code",
