@@ -92,26 +92,35 @@ function MessageBubble({ role, content, images }) {
             ),
 
             a: ({ href, children }) => {
-              // Handle data: URLs as direct downloads via JS click
               const handleClick = (e) => {
                 if (href && href.startsWith("data:")) {
                   e.preventDefault()
                   const ext = href.includes("pdf") ? "pdf" : href.includes("presentation") ? "pptx" : "bin"
+                  const parts = href.split(",")
+                  const mime = parts[0].split(":")[1].split(";")[0]
+                  const binary = atob(parts[1])
+                  const array = new Uint8Array(binary.length)
+                  for (let i = 0; i < binary.length; i++) {
+                    array[i] = binary.charCodeAt(i)
+                  }
+                  const blob = new Blob([array], { type: mime })
+                  const blobUrl = URL.createObjectURL(blob)
                   const a = document.createElement("a")
-                  a.href = href
+                  a.href = blobUrl
                   a.download = `dreamai-file.${ext}`
                   document.body.appendChild(a)
                   a.click()
                   document.body.removeChild(a)
+                  setTimeout(() => URL.revokeObjectURL(blobUrl), 1000)
                 }
               }
               return (
                 <a
-                  href={href}
+                  href={href?.startsWith("data:") ? "#" : href}
                   target={href?.startsWith("data:") ? "_self" : "_blank"}
                   rel="noreferrer"
                   onClick={handleClick}
-                  className="text-indigo-400 underline inline-flex items-center gap-1"
+                  className="text-indigo-400 underline inline-flex items-center gap-1 cursor-pointer"
                 >
                   {children}
                   <ExternalLink size={14} />
