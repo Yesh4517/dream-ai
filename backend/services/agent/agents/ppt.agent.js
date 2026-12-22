@@ -1,7 +1,5 @@
 import { getModel } from "../config/llmModels.js"
 import { generatePpt } from "../utils/generatePpt.js"
-import { getFromS3 } from "../utils/getFromS3.js"
-import { uploadToS3 } from "../utils/uploadToS3.js"
 import { deductCredits } from "../utils/deductCredits.js"
 import { checkAgentLimit } from "../config/agentLimit.js"
 
@@ -50,20 +48,18 @@ Topic: ${state.prompt}`
 
         const ppt = await generatePpt(data)
         const buffer = await ppt.write({ outputType: "nodebuffer" })
-
-        const filename = `ppt-${Date.now()}.pptx`
-        await uploadToS3(filename, buffer, "application/vnd.openxmlformats-officedocument.presentationml.presentation")
-        const downloadUrl = await getFromS3(filename, 86400) // 24 hours in seconds
+        const base64 = buffer.toString("base64")
+        const dataUrl = `data:application/vnd.openxmlformats-officedocument.presentationml.presentation;base64,${base64}`
 
         return {
             ...state,
-            aiResponse: `# ✅ Presentation Generated
+            aiResponse: `# Presentation Generated ✅
 
 **${data.title}**
 
-📥 [Download PPT](${downloadUrl})
+📥 [Download PPT](${dataUrl})
 
-_Link expires in 24 hours._`
+> Right-click the link → "Save link as" to download.`
         }
 
     } catch (error) {

@@ -1,12 +1,9 @@
 import { getModel } from "../config/llmModels.js"
 import { generatePdf } from "../utils/generatePdf.js"
-import { getFromS3 } from "../utils/getFromS3.js"
-import { uploadToS3 } from "../utils/uploadToS3.js"
 import { deductCredits } from "../utils/deductCredits.js"
 import { checkAgentLimit } from "../config/agentLimit.js"
 
 const sanitizeJson = (str) => {
-    // Strip markdown code fences if LLM wraps response in ```json ... ```
     return str.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim()
 }
 
@@ -49,19 +46,18 @@ Topic: ${state.prompt}
         await deductCredits(state.userId, "pdf")
 
         const pdfBuffer = await generatePdf(data)
-        const filename = `pdf-${Date.now()}.pdf`
-        await uploadToS3(filename, pdfBuffer, "application/pdf")
-        const downloadUrl = await getFromS3(filename, 86400) // 24 hours in seconds
+        const base64 = pdfBuffer.toString("base64")
+        const dataUrl = `data:application/pdf;base64,${base64}`
 
         return {
             ...state,
-            aiResponse: `# PDF Generated
+            aiResponse: `# PDF Generated ✅
 
 **${data.title}**
 
-📥 [Download PDF](${downloadUrl})
+📥 [Download PDF](${dataUrl})
 
-_Link expires in 24 hours._`
+> Right-click the link → "Save link as" to download.`
         }
 
     } catch (error) {
