@@ -91,18 +91,33 @@ function MessageBubble({ role, content, images }) {
 
             ),
 
-            a: ({ href, children }) => (
-
-              <a href={href}
-                target="_blank"
-                rel="noreferrer"
-                className="text-indigo-400 underline inline-flex items-center gap-1"
-              >
-                {children}
-                <ExternalLink size={14} />
-              </a>
-
-            ),
+            a: ({ href, children }) => {
+              // Handle data: URLs as direct downloads via JS click
+              const handleClick = (e) => {
+                if (href && href.startsWith("data:")) {
+                  e.preventDefault()
+                  const ext = href.includes("pdf") ? "pdf" : href.includes("presentation") ? "pptx" : "bin"
+                  const a = document.createElement("a")
+                  a.href = href
+                  a.download = `dreamai-file.${ext}`
+                  document.body.appendChild(a)
+                  a.click()
+                  document.body.removeChild(a)
+                }
+              }
+              return (
+                <a
+                  href={href}
+                  target={href?.startsWith("data:") ? "_self" : "_blank"}
+                  rel="noreferrer"
+                  onClick={handleClick}
+                  className="text-indigo-400 underline inline-flex items-center gap-1"
+                >
+                  {children}
+                  <ExternalLink size={14} />
+                </a>
+              )
+            },
             code: ({ className, children }) => {
               const value = String(children).trim()
               
