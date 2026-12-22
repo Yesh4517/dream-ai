@@ -4,77 +4,73 @@ import { getFromS3 } from "../utils/getFromS3.js"
 import { uploadToS3 } from "../utils/uploadToS3.js"
 import { deductCredits } from "../utils/deductCredits.js"
 import { checkAgentLimit } from "../config/agentLimit.js"
-export const pptAgent=async (state) => {
-    try {
-        await checkAgentLimit(state.userId,"ppt")
-        const llm=await getModel("ppt")
-        const prompt=`You are a professional presentation designer.
 
-Return ONLY valid JSON.
+const sanitizeJson = (str) => {
+    return str.replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/i, "").trim()
+}
+
+export const pptAgent = async (state) => {
+    try {
+        await checkAgentLimit(state.userId, "ppt")
+
+        const llm = await getModel("ppt")
+        const prompt = `You are a professional presentation designer.
+
+Return ONLY valid JSON. No markdown. No explanation. No code block.
 
 Format:
 
 {
-"title":"",
-"subtitle":"",
-"slides":[
-{
-"title":"",
-"points":[
-"",
-"",
-"",
-""
-]
-}
-]
+  "title": "",
+  "subtitle": "",
+  "slides": [
+    {
+      "title": "",
+      "points": ["", "", "", ""]
+    }
+  ]
 }
 
 Rules:
-
 - Generate exactly 6 content slides.
 - Each slide should have 4-6 concise bullet points.
-- No markdown.
-- No explanation.
-- No code block.
-- Return ONLY JSON.
+- Return ONLY JSON starting with { and ending with }
 
-Topic:
+Topic: ${state.prompt}`
 
-${state.prompt}`
+        const res = await llm.invoke(prompt)
+        let data
+        try {
+            data = JSON.parse(sanitizeJson(res.content))
+        } catch (e) {
+            throw new Error("LLM returned invalid JSON for PPT generation")
+        }
 
-const res=await llm.invoke(prompt)
-const data=JSON.parse(res.content)
-await deductCredits(state.userId,"ppt")
-const ppt=await generatePpt(data)
-const buffer=await ppt.write({
-    outputType:"nodebuffer"
-})
+        await deductCredits(state.userId, "ppt")
 
-const filename=`ppt-${Date.now()}.pptx`
+        const ppt = await generatePpt(data)
+        const buffer = await ppt.write({ outputType: "nodebuffer" })
 
-await uploadToS3(filename,buffer,"application/vnd.openxmlformats-officedocument.presentationml.presentation")
-const downloadUrl=await getFromS3(filename,24*60*60)
+        const filename = `ppt-${Date.now()}.pptx`
+        await uploadToS3(filename, buffer, "application/vnd.openxmlformats-officedocument.presentationml.presentation")
+        const downloadUrl = await getFromS3(filename, 86400) // 24 hours in seconds
 
-return {
-    ...state,
-    aiResponse:`# ✅ Presentation Generated
+        return {
+            ...state,
+            aiResponse: `# ✅ Presentation Generated
 
 **${data.title}**
 
 📥 [Download PPT](${downloadUrl})
 
-_Link expires in 10 minutes._`
-}
+_Link expires in 24 hours._`
+        }
 
     } catch (error) {
         console.log(error)
-         return {
+        return {
             ...state,
-            aiResponse:error?.data?.message || "failed to generate ppt"
+            aiResponse: error?.data?.message || "failed to generate ppt"
         }
-       
-
-       
     }
 }
